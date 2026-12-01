@@ -13,22 +13,32 @@ export const HOMEPAGE_CACHE_TAGS = {
   approvedReviews: "homepage-approved-reviews",
 };
 
+let supabase;
+
 // Homepage queries are public, so this client intentionally has no request
 // cookies or authenticated user state associated with it.
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-      detectSessionInUrl: false,
-    },
-  },
-);
+function getSupabaseClient() {
+  if (!supabase) {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!url) throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL.");
+    if (!anonKey) throw new Error("Missing NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+
+    supabase = createClient(url, anonKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+    });
+  }
+
+  return supabase;
+}
 
 async function loadSpecialOffers() {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabaseClient()
     .from("products")
     .select(
       "id, name, slug, price, currency, short_description, in_stock, show_in_special_offers, images:product_images(image_url, sort_order)",
@@ -45,7 +55,7 @@ async function loadSpecialOffers() {
 }
 
 async function loadFeaturedProducts() {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabaseClient()
     .from("products")
     .select(
       "id, name, slug, price, description, featured, active, created_at, images:product_images(id, image_url)",
@@ -60,7 +70,7 @@ async function loadFeaturedProducts() {
 }
 
 async function loadLatestProducts() {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabaseClient()
     .from("products")
     .select(
       "id, name, slug, price, short_description, images:product_images(image_url, sort_order)",
@@ -74,7 +84,7 @@ async function loadLatestProducts() {
 }
 
 async function loadFeaturedReviews() {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabaseClient()
     .from("reviews")
     .select("id, display_name, rating, content, status, featured, created_at")
     .eq("status", "approved")
@@ -87,7 +97,7 @@ async function loadFeaturedReviews() {
 }
 
 async function loadApprovedReviews() {
-  const { data, error } = await supabase
+  const { data, error } = await getSupabaseClient()
     .from("reviews")
     .select("id, display_name, rating, content, status, featured, created_at")
     .eq("status", "approved")
