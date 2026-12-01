@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
 
 const PASSWORD_RECOVERY_REQUEST_KEY = "odinaka-password-recovery-requested-at";
+const INVALID_RECOVERY_MESSAGE =
+  "This password reset link is invalid, expired, or has already been used. Request a new link from the admin login page.";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
+  const recoveryProcessingRef = useRef(null);
   const [supabase, setSupabase] = useState(null);
   const [status, setStatus] = useState("checking");
   const [password, setPassword] = useState("");
@@ -17,38 +20,23 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const hasCode = url.searchParams.has("code");
-    const hasRecoveryType =
-      url.searchParams.get("type") === "recovery" ||
-      new URLSearchParams(url.hash.slice(1)).get("type") === "recovery";
-    const hasAuthError = [
-      "error",
-      "error_code",
-      "error_description",
-    ].some((key) => url.searchParams.has(key));
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const accessToken = fragment.get("access_token");
+    const refreshToken = fragment.get("refresh_token");
+    const recoveryType = fragment.get("type");
 
-    if (hasAuthError) {
+    if (recoveryType !== "recovery") {
+      setError(
+        "This is not a valid password recovery link. Request a new link from the admin login page.",
+      );
       setStatus("invalid");
       return;
     }
 
-    let hasRecoveryRequest = false;
-    try {
-      const requestedAt = Number(
-        window.localStorage.getItem(PASSWORD_RECOVERY_REQUEST_KEY),
-      );
-      hasRecoveryRequest = Number.isFinite(requestedAt) && requestedAt > 0;
-    } catch (storageError) {
+    if (!accessToken || !refreshToken) {
       setError(
-        storageError instanceof Error
-          ? storageError.message
-          : "Unable to verify this password reset link.",
+        "This password reset link is missing required tokens. Request a new link from the admin login page.",
       );
-      setStatus("error");
-      return;
-    }
-
-    if (!hasRecoveryType && !(hasCode && hasRecoveryRequest)) {
       setStatus("invalid");
       return;
     }
@@ -66,64 +54,66 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    let active = true;
-    let validationStarted = false;
-    const timeout = window.setTimeout(() => {
-      if (active && !validationStarted) setStatus("invalid");
-    }, 15000);
+    setStatus("verifying");
 
-    async function verifySession(session) {
-      validationStarted = true;
-      window.clearTimeout(timeout);
-      setSupabase(client);
-      setStatus("verifying");
+    if (!recoveryProcessingRef.current) {
+      recoveryProcessingRef.current = (async () => {
+        try {
+          const {
+            data: { session },
+            error: sessionError,
+          } = await client.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
 
-      try {
-        const {
-          data: { user },
-          error: userError,
-        } = await client.auth.getUser();
+          if (sessionError || !session?.user?.id) {
+            return { status: "invalid", message: INVALID_RECOVERY_MESSAGE };
+          }
 
-        if (!active) return;
-        if (userError || !user || user.id !== session.user.id) {
-          setStatus("invalid");
-          return;
+          const {
+            data: { user },
+            error: userError,
+          } = await client.auth.getUser();
+
+          if (userError || !user || user.id !== session.user.id) {
+            return { status: "invalid", message: INVALID_RECOVERY_MESSAGE };
+          }
+
+          window.history.replaceState(
+            window.history.state,
+            "",
+            `${url.pathname}${url.search}`,
+          );
+
+          return { status: "ready", client };
+        } catch (verificationError) {
+          return {
+            status: "error",
+            message:
+              verificationError instanceof Error
+                ? verificationError.message
+                : "Unable to verify your password reset session.",
+          };
         }
-
-        setStatus("ready");
-      } catch (verificationError) {
-        if (!active) return;
-        setError(
-          verificationError instanceof Error
-            ? verificationError.message
-            : "Unable to verify your password reset session.",
-        );
-        setStatus("error");
-      }
+      })();
     }
 
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((event, session) => {
-      if (!session || validationStarted) return;
+    let active = true;
+    recoveryProcessingRef.current.then((result) => {
+      if (!active) return;
 
-      if (event === "PASSWORD_RECOVERY") {
-        window.setTimeout(() => {
-          if (active) void verifySession(session);
-        }, 0);
-      } else if (event === "SIGNED_IN" && hasCode && hasRecoveryRequest) {
-        window.setTimeout(() => {
-          if (active) void verifySession(session);
-        }, 0);
+      if (result.status === "ready") {
+        setSupabase(result.client);
+        setStatus("ready");
+      } else {
+        setError(result.message);
+        setStatus(result.status);
       }
     });
 
-    setSupabase(client);
-
     return () => {
       active = false;
-      window.clearTimeout(timeout);
-      subscription.unsubscribe();
     };
   }, []);
 
@@ -143,6 +133,7 @@ export default function ResetPasswordPage() {
 
     if (!supabase || status !== "ready") {
       setStatus("invalid");
+      setError(INVALID_RECOVERY_MESSAGE);
       return;
     }
 
@@ -160,6 +151,7 @@ export default function ResetPasswordPage() {
 
         if (sessionError || !user) {
           setStatus("invalid");
+          setError(INVALID_RECOVERY_MESSAGE);
         } else {
           setError(updateError.message);
         }
@@ -199,8 +191,7 @@ export default function ResetPasswordPage() {
             role="alert"
             className="mt-4 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-700"
           >
-            This password reset link is invalid, expired, or has already been
-            used. Request a new link from the admin login page.
+            {error || INVALID_RECOVERY_MESSAGE}
           </div>
         ) : null}
 
