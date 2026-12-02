@@ -207,3 +207,19 @@ a {
     animation: none;
   }
 }
+.public-content-guard {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.public-content-guard img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+.public-content-guard :is(input, textarea, select, form, form *, [contenteditable], [contenteditable] *, [data-allow-copy], [data-allow-copy] *, #add-to-cart, #add-to-cart *) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
