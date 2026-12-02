@@ -3,6 +3,15 @@ import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 export async function middleware(request) {
+  if (
+    request.nextUrl.pathname === "/auth/callback" ||
+    request.nextUrl.pathname === "/api/auth/recovery-state"
+  ) {
+    return NextResponse.next({
+      request: { headers: request.headers },
+    });
+  }
+
   let response = NextResponse.next({
     request: { headers: request.headers },
   });

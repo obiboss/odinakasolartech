@@ -4,10 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/browser";
-
-const PASSWORD_RECOVERY_REQUEST_KEY = "odinaka-password-recovery-requested-at";
-const PASSWORD_RECOVERY_REDIRECT =
-  "https://odinakachukwusolartech.com/reset-password";
+import { CANONICAL_SITE_URL } from "@/lib/site";
 
 export default function AdminLoginInline({ errorText = "" }) {
   const router = useRouter();
@@ -51,24 +48,9 @@ export default function AdminLoginInline({ errorText = "" }) {
     setRecoveryMessage("");
 
     try {
-      window.localStorage.setItem(
-        PASSWORD_RECOVERY_REQUEST_KEY,
-        String(Date.now()),
-      );
-    } catch (storageError) {
-      setRecoveryError(
-        storageError instanceof Error
-          ? storageError.message
-          : "Password recovery is unavailable because browser storage could not be accessed.",
-      );
-      setRecoveryBusy(false);
-      return;
-    }
-
-    try {
       const { error: requestError } =
         await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: PASSWORD_RECOVERY_REDIRECT,
+          redirectTo: `${CANONICAL_SITE_URL}/auth/callback`,
         });
 
       if (requestError) {

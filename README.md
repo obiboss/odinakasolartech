@@ -34,3 +34,13 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Admin password recovery
+
+Set the server-only `SUPABASE_RECOVERY_STATE_SECRET` environment variable to a
+random value of at least 32 bytes. The callback uses it to sign the short-lived
+recovery state; password reset fails closed if it is missing or too short.
+
+Add this exact URL to Supabase Auth's allowed redirect URLs:
+
+`https://www.odinakachukwusolartech.com/auth/callback`
