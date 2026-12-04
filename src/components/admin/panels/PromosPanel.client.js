@@ -35,9 +35,21 @@ export default function PromosPanel() {
     setLoading(false);
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
-    load();
+    let active = true;
+    supabase
+      .from("promos")
+      .select("id,title,subtitle,active,starts,ends")
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) setErr(error.message);
+        setPromos(data || []);
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function createPromo() {

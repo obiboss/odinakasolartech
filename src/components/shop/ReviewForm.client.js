@@ -22,6 +22,11 @@ export default function ReviewForm({ productId }) {
     setMsg("");
 
     try {
+      const reviewContent = content.trim();
+      if (!reviewContent) throw new Error("Please write your review.");
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        throw new Error("Please choose a rating from 1 to 5.");
+      }
       let imageUrl = null;
 
       if (imageFile) {
@@ -58,11 +63,14 @@ export default function ReviewForm({ productId }) {
       const start = performance.now();
       const { error } = await supabase.from("reviews").insert({
         product_id: productId,
+        customer_id: null,
+        order_id: null,
         display_name: name.trim() || null,
         rating,
-        content,
+        content: reviewContent,
         image_url: imageUrl,
         status: "pending",
+        featured: false,
       });
       console.log(
         `[SUPABASE ${Math.round(performance.now() - start)}ms] reviews.insert`,

@@ -13,6 +13,11 @@ const eslintConfig = defineConfig([
 
     // Ignore backup worktrees that may contain unfinished/broken code
     "_backup_src_*/**",
+    "_audit_source/**",
+    "smart-audit/**",
+    "odinaka-complete-source/**",
+    "audit-package/**",
+    ".kilo/**",
   ]),
 ]);
 

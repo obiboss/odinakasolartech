@@ -40,15 +40,22 @@ function saveCart(items) {
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState([]);
+  const [hydrated, setHydrated] = useState(false);
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   useEffect(() => {
-    setItems(loadCart());
+    // Hydrate browser storage after SSR without overwriting the saved cart
+    // with the server's initial empty state.
+    const timer = window.setTimeout(() => {
+      setItems(loadCart());
+      setHydrated(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    saveCart(items);
-  }, [items]);
+    if (hydrated) saveCart(items);
+  }, [items, hydrated]);
 
   const addItem = useCallback((item, quantity = 1) => {
     const safeQuantity = Math.max(1, Number(quantity || 1));
